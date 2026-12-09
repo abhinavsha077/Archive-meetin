@@ -1,0 +1,35 @@
+{
+  "name": "arcnotesai",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "npm run build --workspace @arcnotesai/shared && npm run build --workspace @arcnotesai/db && npm run build --workspace @arcnotesai/ui && npm run build --workspace @arcnotesai/ai-pipeline && npm run build --workspace @arcnotesai/platform-google-meet && npm run build --workspace @arcnotesai/api && npm run clean --workspace @arcnotesai/web && npm run build --workspace @arcnotesai/web && npm run build --workspace @arcnotesai/extension && npm run build --workspace @arcnotesai/worker && npm run build --workspace @arcnotesai/agent",
+    "lint": "turbo run lint",
+    "db:generate": "prisma generate --schema packages/db/prisma/schema.prisma",
+    "db:push": "prisma db push --schema packages/db/prisma/schema.prisma",
+    "check:local": "node scripts/local-readiness.js",
+    "smoke:api": "node scripts/smoke-api.js",
+    "smoke:web": "node scripts/smoke-web.js",
+    "smoke:local-ai": "npm run smoke:translator --workspace @arcnotesai/ai-pipeline && npm run smoke:summarizer --workspace @arcnotesai/ai-pipeline",
+    "smoke:extension": "npm run smoke --workspace @arcnotesai/extension",
+    "smoke:companion": "cargo run --manifest-path apps/companion/Cargo.toml -- diagnose",
+    "companion:devices": "cargo run --manifest-path apps/companion/Cargo.toml -- devices",
+    "companion:build": "cargo build --manifest-path apps/companion/Cargo.toml",
+    "smoke:e2e:extension": "node scripts/smoke-local-extension-e2e.js",
+    "verify:no-docker": "node scripts/verify-no-docker.js",
+    "clean": "turbo run clean"
+  },
+  "devDependencies": {
+    "turbo": "^2.4.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "packageManager": "npm@10.0.0"
+}

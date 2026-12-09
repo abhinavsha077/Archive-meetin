@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArcNotesAi</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      width: 340px;
+      min-height: 400px;
+      background: #0f0f17;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .logo {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .brand { font-size: 15px; font-weight: 700; }
+    .brand-sub { font-size: 9px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; }
+
+    .content { padding: 18px; }
+
+    .status-card, .config-card {
+      background: rgba(22, 22, 31, 0.8);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .config-card { margin-top: 14px; }
+
+    .status-header {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12px; font-weight: 600; color: #94a3b8;
+    }
+
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .status-dot.idle { background: #64748b; }
+    .status-dot.active { background: #34d399; box-shadow: 0 0 8px rgba(52,211,153,0.5); animation: pulse 2s infinite; }
+    .status-dot.detecting { background: #818cf8; animation: pulse 1.5s infinite; }
+
+    .meeting-info {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .meeting-code {
+      font-family: monospace;
+      font-size: 11px;
+      color: #818cf8;
+      background: rgba(129,140,248,0.1);
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(129,140,248,0.2);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+
+    .btn-primary { background: linear-gradient(135deg, #4f46e5, #6366f1); color: white; }
+    .btn-primary:hover { background: linear-gradient(135deg, #6366f1, #818cf8); box-shadow: 0 4px 16px rgba(99,102,241,0.3); }
+    .btn-danger { background: rgba(239,68,68,0.1); color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+    .btn-danger:hover { background: rgba(239,68,68,0.2); }
+    .btn-secondary { background: rgba(30,30,51,0.8); color: #94a3b8; border: 1px solid rgba(255,255,255,0.08); }
+    .btn-secondary:hover { color: white; border-color: rgba(255,255,255,0.15); }
+
+    .actions { display: flex; flex-direction: column; gap: 8px; }
+
+    .footer {
+      padding: 12px 18px;
+      border-top: 1px solid rgba(255,255,255,0.04);
+      text-align: center;
+    }
+
+    .footer a { font-size: 11px; color: #818cf8; text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+
+    .no-meeting {
+      text-align: center;
+      padding: 26px 20px;
+      color: #64748b;
+      font-size: 13px;
+    }
+    .no-meeting .icon {
+      width: 36px;
+      height: 36px;
+      margin: 0 auto 12px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(129,140,248,0.1);
+      color: #818cf8;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+    }
+
+    .config-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 10px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 10px;
+      color: #64748b;
+      margin: 8px 0 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .input {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: #0f0f17;
+      color: #e2e8f0;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: rgba(129,140,248,0.5);
+      box-shadow: 0 0 0 2px rgba(129,140,248,0.12);
+    }
+
+    .config-save { margin-top: 10px; padding: 9px; }
+
+    .config-help {
+      margin-top: 8px;
+      font-size: 10px;
+      color: #64748b;
+      line-height: 1.4;
+    }
+
+    .config-help.success { color: #34d399; }
+    .config-help.error { color: #f87171; }
+
+    /* ── Rich capturing view ───────────────────── */
+    .session-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      background: rgba(52, 211, 153, 0.06);
+      border: 1px solid rgba(52, 211, 153, 0.18);
+      border-radius: 12px;
+    }
+    .session-meta .live {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #34d399;
+    }
+    .session-meta .live .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #34d399;
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    .session-meta .elapsed {
+      font-family: 'SF Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      letter-spacing: 0.5px;
+    }
+    .session-title {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 12px;
+      padding: 0 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .stat-cell {
+      background: rgba(22, 22, 31, 0.6);
+      border: 1px solid rgba(255,255,255,0.04);
+      border-radius: 10px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .stat-cell .num {
+      font-size: 16px;
+      font-weight: 700;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+    .stat-cell .lbl {
+      font-size: 9px;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 2px;
+    }
+
+    .highlight-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .highlight-row .input {
+      flex: 1;
+      padding: 8px 10px;
+      font-size: 11px;
+    }
+    .btn-pin {
+      padding: 8px 12px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fbbf24;
+      border-radius: 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-pin:hover { background: rgba(245, 158, 11, 0.2); }
+    .btn-pin:disabled { opacity: 0.5; cursor: default; }
+
+    .pin-status {
+      font-size: 10px;
+      color: #64748b;
+      margin-bottom: 10px;
+      text-align: center;
+      min-height: 12px;
+    }
+    .pin-status.success { color: #34d399; }
+    .pin-status.error { color: #f87171; }
+
+    .links-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .links-row a {
+      font-size: 11px;
+      color: #818cf8;
+      text-decoration: none;
+    }
+    .links-row a:hover { text-decoration: underline; }
+
+    /* Collapsible settings */
+    .settings-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 8px 10px;
+      background: transparent;
+      border: 1px dashed rgba(255,255,255,0.08);
+      color: #64748b;
+      border-radius: 9px;
+      font-size: 11px;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .settings-toggle:hover { color: #cbd5e1; border-color: rgba(255,255,255,0.16); }
+    .settings-toggle .chevron {
+      transition: transform 0.2s;
+    }
+    .settings-toggle.open .chevron { transform: rotate(180deg); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2L2 7l10 5 10-5-10-5z" />
+        <path d="M2 17l10 5 10-5" />
+        <path d="M2 12l10 5 10-5" />
+      </svg>
+    </div>
+    <div>
+      <div class="brand">ArcNotesAi</div>
+      <div class="brand-sub">Meeting Assistant</div>
+    </div>
+  </div>
+
+  <div class="content" id="content"></div>
+
+  <div class="footer">
+    <a href="http://localhost:3000/dashboard" target="_blank">Open Dashboard -></a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

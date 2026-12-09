@@ -1,0 +1,295 @@
+// ArcNotesAi Database Schema
+// Full data model for the multilingual AI meeting assistant
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Load .env from monorepo root
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Users & Workspaces
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  avatarUrl String?  @map("avatar_url")
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  workspaces   Workspace[]
+  integrations Integration[]
+  meetings     Meeting[]       @relation("CreatedByUser")
+  calendarEvents CalendarEvent[]
+  captureSessions CaptureSession[]
+
+  @@map("users")
+}
+
+model Workspace {
+  id          String   @id @default(cuid())
+  name        String
+  ownerUserId String   @map("owner_user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  owner    User      @relation(fields: [ownerUserId], references: [id])
+  meetings Meeting[]
+
+  @@map("workspaces")
+}
+
+// Integrations
+
+model Integration {
+  id                    String   @id @default(cuid())
+  userId                String   @map("user_id")
+  type                  String   // google_calendar, google_oauth, etc.
+  // Local MVP stores raw OAuth tokens in columns named for the intended
+  // production shape. Add encryption before production deployment.
+  accessTokenEncrypted  String?  @map("access_token_encrypted")
+  refreshTokenEncrypted String?  @map("refresh_token_encrypted")
+  metadata              Json?    @map("metadata_json")
+  // Calendar webhook channel (for Google push notifications)
+  webhookChannelId      String?  @map("webhook_channel_id")
+  webhookResourceId     String?  @map("webhook_resource_id")
+  webhookExpiresAt      DateTime? @map("webhook_expires_at")
+  connectedAt           DateTime @default(now()) @map("connected_at")
+  expiresAt             DateTime? @map("expires_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+  @@map("integrations")
+}
+
+// Calendar
+
+model CalendarEvent {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  provider        String   // google, outlook
+  externalEventId String   @map("external_event_id")
+  title           String
+  description     String?
+  startAt         DateTime @map("start_at")
+  endAt           DateTime @map("end_at")
+  meetingUrl      String?  @map("meeting_url")
+  platform        String?  // google_meet, zoom, teams
+  rawPayload      Json?    @map("raw_payload_json")
+  syncedAt        DateTime @default(now()) @map("synced_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meeting Meeting? @relation()
+
+  @@unique([userId, provider, externalEventId])
+  @@map("calendar_events")
+}
+
+// Meetings
+
+model Meeting {
+  id               String    @id @default(cuid())
+  workspaceId      String?   @map("workspace_id")
+  sourceEventId    String?   @unique @map("source_event_id")
+  platform         String    // google_meet, zoom, teams
+  joinMode         String    @default("extension") @map("join_mode") // extension, agent
+  title            String
+  meetingUrl       String?   @map("meeting_url")
+  scheduledStartAt DateTime? @map("scheduled_start_at")
+  actualStartAt    DateTime? @map("actual_start_at")
+  actualEndAt      DateTime? @map("actual_end_at")
+  status           String    @default("upcoming") // upcoming, joining, active, processing, completed, failed
+  recordingStatus  String    @default("none") @map("recording_status") // none, capturing, saved
+  summaryStatus    String    @default("pending") @map("summary_status") // pending, generating, completed, failed
+  shareToken       String?   @unique @map("share_token")
+  createdByUserId  String    @map("created_by_user_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  workspace    Workspace?          @relation(fields: [workspaceId], references: [id])
+  sourceEvent  CalendarEvent?      @relation(fields: [sourceEventId], references: [id])
+  createdBy    User                @relation("CreatedByUser", fields: [createdByUserId], references: [id])
+  participants MeetingParticipant[]
+  segments     TranscriptSegment[]
+  summaries    MeetingSummary[]
+  actionItems  ActionItem[]
+  joinJobs     JoinJob[]
+  captureSessions CaptureSession[]
+
+  @@map("meetings")
+}
+
+// Meeting Participants
+
+model MeetingParticipant {
+  id                    String    @id @default(cuid())
+  meetingId             String    @map("meeting_id")
+  displayName           String    @map("display_name")
+  email                 String?
+  externalParticipantId String?   @map("external_participant_id")
+  joinTime              DateTime? @map("join_time")
+  leaveTime             DateTime? @map("leave_time")
+  inferredSpeakerLabel  String?   @map("inferred_speaker_label")
+  isHost                Boolean   @default(false) @map("is_host")
+  isAgent               Boolean   @default(false) @map("is_agent")
+
+  meeting  Meeting             @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  segments TranscriptSegment[]
+  actions  ActionItem[]
+
+  @@map("meeting_participants")
+}
+
+// Transcript Segments
+// The core system record: every utterance with original + translated text
+
+model TranscriptSegment {
+  id               String  @id @default(cuid())
+  meetingId        String  @map("meeting_id")
+  participantId    String? @map("participant_id")
+  speakerLabel     String  @map("speaker_label")
+  source           String? @default("UNKNOWN") // MIC, SYSTEM, UNKNOWN
+  speakerOrigin    String? @default("UNKNOWN") @map("speaker_origin") // LOCAL, REMOTE, UNKNOWN
+  segmentKey       String? @map("segment_key")
+  state            String? @default("FINAL") // PARTIAL, FINAL
+  startMs          Int     @map("start_ms")
+  endMs            Int     @map("end_ms")
+  originalLanguage String  @map("original_language") // en, hi, hi-en (code-mixed)
+  originalText     String  @map("original_text")
+  englishText      String  @map("english_text")
+  confidence       Float   @default(0)
+  tags             Json    @default("[]") @map("tags_json") // ["action_item", "question", "decision"]
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  meeting     Meeting              @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  participant MeetingParticipant?  @relation(fields: [participantId], references: [id])
+
+  @@index([meetingId, startMs])
+  @@map("transcript_segments")
+}
+
+// Meeting Summaries
+
+model MeetingSummary {
+  id            String   @id @default(cuid())
+  meetingId     String   @map("meeting_id")
+  abstractText  String   @map("abstract_text")
+  keyTakeaways  Json     @default("[]") @map("key_takeaways")
+  decisions     Json     @default("[]")
+  blockers      Json     @default("[]")
+  nextSteps     Json     @default("[]") @map("next_steps")
+  generatedAt   DateTime @default(now()) @map("generated_at")
+  version       Int      @default(1)
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@map("meeting_summaries")
+}
+
+// Action Items
+
+model ActionItem {
+  id                   String   @id @default(cuid())
+  meetingId            String   @map("meeting_id")
+  ownerName            String?  @map("owner_name")
+  ownerParticipantId   String?  @map("owner_participant_id")
+  title                String
+  description          String?
+  dueDate              DateTime? @map("due_date")
+  status               String   @default("open") // open, done, dismissed
+  confidence           Float    @default(0)
+  sourceSegmentIds     Json     @default("[]") @map("source_segment_ids_json")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  meeting     Meeting             @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  owner       MeetingParticipant? @relation(fields: [ownerParticipantId], references: [id])
+
+  @@map("action_items")
+}
+
+// Join Jobs (for Agent Mode)
+
+model JoinJob {
+  id           String    @id @default(cuid())
+  meetingId    String    @map("meeting_id")
+  platform     String
+  joinMode     String    @map("join_mode")
+  scheduledFor DateTime  @map("scheduled_for")
+  startedAt    DateTime? @map("started_at")
+  completedAt  DateTime? @map("completed_at")
+  status       String    @default("scheduled") // scheduled, launching, joining, waiting_for_admit, joined, capturing, failed, completed
+  errorMessage String?   @map("error_message")
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@map("join_jobs")
+}
+
+// Native Capture Models (Meetily-inspired hybrid architecture)
+
+model CaptureSession {
+  id        String   @id @default(cuid())
+  meetingId String   @map("meeting_id")
+  userId    String?  @map("user_id")
+  deviceId  String   @map("device_id")
+  status    String   @default("RECORDING") // RECORDING, PAUSED, STOPPED, FAILED
+  startedAt DateTime @default(now()) @map("started_at")
+  endedAt   DateTime? @map("ended_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  meeting   Meeting        @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user      User?          @relation(fields: [userId], references: [id])
+  stems     AudioStem[]
+  segments  CaptureSegment[]
+
+  @@index([meetingId, startedAt])
+  @@map("capture_sessions")
+}
+
+model AudioStem {
+  id                 String   @id @default(cuid())
+  sessionId          String   @map("session_id")
+  source             String   // MIC, SYSTEM
+  deviceName         String?  @map("device_name")
+  sampleRate         Int      @default(48000) @map("sample_rate")
+  channels           Int      @default(1)
+  localRecordingPath String?  @map("local_recording_path")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  session            CaptureSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  segments           CaptureSegment[]
+
+  @@unique([sessionId, source])
+  @@map("audio_stems")
+}
+
+model CaptureSegment {
+  id            String   @id @default(cuid())
+  sessionId     String   @map("session_id")
+  stemId        String   @map("stem_id")
+  segmentKey    String   @map("segment_key")
+  revision      Int      @default(1)
+  sequence      Int
+  state         String   @default("FINAL") // PARTIAL, FINAL, SUPERSEDED, FAILED
+  speakerOrigin String   @default("LOCAL") @map("speaker_origin") // LOCAL (MIC), REMOTE (SYSTEM), UNKNOWN
+  startMs       Int      @map("start_ms")
+  endMs         Int      @map("end_ms")
+  text          String
+  languageCode  String?  @map("language_code")
+  confidence    Float?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  session       CaptureSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  stem          AudioStem      @relation(fields: [stemId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, segmentKey])
+  @@index([sessionId, startMs])
+  @@map("capture_segments")
+}
+

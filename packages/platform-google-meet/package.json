@@ -1,0 +1,18 @@
+{
+  "name": "@arcnotesai/platform-google-meet",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "@arcnotesai/shared": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "rimraf": "^5.0.0"
+  }
+}

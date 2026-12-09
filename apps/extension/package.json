@@ -1,0 +1,14 @@
+{
+  "name": "@arcnotesai/extension",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.js",
+    "smoke": "npm run build && node scripts/smoke.js",
+    "clean": "rimraf dist"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "rimraf": "^5.0.0"
+  }
+}

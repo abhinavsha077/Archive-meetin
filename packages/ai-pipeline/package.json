@@ -1,0 +1,20 @@
+{
+  "name": "@arcnotesai/ai-pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "smoke:translator": "npm run build && node dist/translator-smoke.js",
+    "smoke:summarizer": "npm run build && node dist/summarizer-smoke.js",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "@arcnotesai/shared": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "rimraf": "^5.0.0"
+  }
+}
